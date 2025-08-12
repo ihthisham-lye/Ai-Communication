@@ -81,6 +81,13 @@ export interface IStorage {
   createApiKey(apiKey: InsertApiKey): Promise<ApiKey>;
   updateApiKey(id: string, apiKey: Partial<InsertApiKey>, userId: string): Promise<ApiKey | undefined>;
   deleteApiKey(id: string, userId: string): Promise<boolean>;
+  getApiKeysByChannel(userId: string, channel: string): Promise<ApiKey[]>;
+  
+  // Contact search methods
+  getContactByEmail(email: string, userId: string): Promise<Contact | undefined>;
+  getContactByPhone(phone: string, userId: string): Promise<Contact | undefined>;
+  getContactByFacebookId(facebookId: string, userId: string): Promise<Contact | undefined>;
+  getContactByInstagramId(instagramId: string, userId: string): Promise<Contact | undefined>;
   
   // Dashboard statistics
   getDashboardStats(userId: string): Promise<{
@@ -338,6 +345,37 @@ export class DatabaseStorage implements IStorage {
   async deleteApiKey(id: string, userId: string): Promise<boolean> {
     const result = await db.delete(apiKeys).where(and(eq(apiKeys.id, id), eq(apiKeys.userId, userId)));
     return result.rowCount! > 0;
+  }
+
+  // API Key channel methods
+  async getApiKeysByChannel(userId: string, channel: string): Promise<ApiKey[]> {
+    return await db.select().from(apiKeys)
+      .where(and(eq(apiKeys.userId, userId), eq(apiKeys.channel, channel as any)));
+  }
+
+  // Contact search methods
+  async getContactByEmail(email: string, userId: string): Promise<Contact | undefined> {
+    const [contact] = await db.select().from(contacts)
+      .where(and(eq(contacts.email, email), eq(contacts.userId, userId)));
+    return contact;
+  }
+
+  async getContactByPhone(phone: string, userId: string): Promise<Contact | undefined> {
+    const [contact] = await db.select().from(contacts)
+      .where(and(eq(contacts.phone, phone), eq(contacts.userId, userId)));
+    return contact;
+  }
+
+  async getContactByFacebookId(facebookId: string, userId: string): Promise<Contact | undefined> {
+    const [contact] = await db.select().from(contacts)
+      .where(and(eq(contacts.facebookId, facebookId), eq(contacts.userId, userId)));
+    return contact;
+  }
+
+  async getContactByInstagramId(instagramId: string, userId: string): Promise<Contact | undefined> {
+    const [contact] = await db.select().from(contacts)
+      .where(and(eq(contacts.instagramId, instagramId), eq(contacts.userId, userId)));
+    return contact;
   }
 
   // Dashboard statistics

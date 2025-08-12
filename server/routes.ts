@@ -16,6 +16,7 @@ import {
   ObjectNotFoundError,
 } from "./objectStorage";
 import { ObjectPermission } from "./objectAcl";
+import { messagingService } from "./integrations";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Auth middleware
@@ -358,6 +359,77 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error setting attachment:", error);
       res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Integration routes
+  app.post('/api/integrations/send-message', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { channel, to, subject, message, templateId, variables, attachments } = req.body;
+
+      if (!channel || !to || !message) {
+        return res.status(400).json({ error: 'Channel, recipient, and message are required' });
+      }
+
+      const result = await messagingService.sendMessage({
+        userId,
+        channel,
+        to,
+        subject,
+        message,
+        templateId,
+        variables,
+        attachments
+      });
+
+      if (result.success) {
+        res.json({ success: true, messageId: result.messageId });
+      } else {
+        res.status(400).json({ error: result.error });
+      }
+    } catch (error) {
+      console.error('Error sending message:', error);
+      res.status(500).json({ error: 'Failed to send message' });
+    }
+  });
+
+  app.post('/api/integrations/send-bulk-message', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { channel, recipients } = req.body;
+
+      if (!channel || !recipients || !Array.isArray(recipients)) {
+        return res.status(400).json({ error: 'Channel and recipients array are required' });
+      }
+
+      const result = await messagingService.sendBulkMessage({
+        userId,
+        channel,
+        recipients
+      });
+
+      res.json(result);
+    } catch (error) {
+      console.error('Error sending bulk message:', error);
+      res.status(500).json({ error: 'Failed to send bulk message' });
+    }
+  });
+
+  app.post('/api/integrations/test-connection', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { channel } = req.body;
+
+      if (!channel) {
+        return res.status(400).json({ error: 'Channel is required' });
+      }
+
+      const result = await messagingService.testChannelConnection(channel, userId);
+      res.json(result);
+    } catch (error) {
+      console.error('Error testing connection:', error);
+      res.status(500).json({ error: 'Failed to test connection' });
     }
   });
 

@@ -145,8 +145,9 @@ export const apiKeys = pgTable("api_keys", {
   id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
   userId: varchar("user_id").references(() => users.id).notNull(),
   service: varchar("service").notNull(), // 'dialog_sms', 'meta_business', 'smtp', etc.
+  channel: channelTypeEnum("channel").notNull(),
   keyName: varchar("key_name").notNull(),
-  encryptedValue: text("encrypted_value").notNull(),
+  keyValue: text("key_value").notNull(),
   isActive: boolean("is_active").default(true),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
@@ -235,6 +236,7 @@ export const insertApiKeySchema = createInsertSchema(apiKeys).omit({
 // Types
 export type UpsertUser = typeof users.$inferInsert;
 export type User = typeof users.$inferSelect;
+export type ChannelType = 'email' | 'whatsapp' | 'sms' | 'facebook' | 'instagram';
 export type InsertContact = z.infer<typeof insertContactSchema>;
 export type Contact = typeof contacts.$inferSelect;
 export type InsertContactList = z.infer<typeof insertContactListSchema>;

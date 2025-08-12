@@ -15,6 +15,7 @@ import { Separator } from "@/components/ui/separator";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { insertApiKeySchema } from "@shared/schema";
+import IntegrationSettings from "./IntegrationSettings";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { isUnauthorizedError } from "@/lib/authUtils";
@@ -67,8 +68,9 @@ export default function Settings() {
     resolver: zodResolver(insertApiKeySchema),
     defaultValues: {
       service: "",
+      channel: "email",
       keyName: "",
-      encryptedValue: "",
+      keyValue: "",
       isActive: true,
     },
   });
@@ -84,7 +86,10 @@ export default function Settings() {
 
   const createApiKeyMutation = useMutation({
     mutationFn: async (data: ApiKeyFormData) => {
-      return await apiRequest("POST", "/api/api-keys", data);
+      return await apiRequest("/api/api-keys", {
+        method: 'POST',
+        body: data
+      });
     },
     onSuccess: () => {
       toast({
@@ -117,7 +122,9 @@ export default function Settings() {
 
   const deleteApiKeyMutation = useMutation({
     mutationFn: async (keyId: string) => {
-      return await apiRequest("DELETE", `/api/api-keys/${keyId}`, undefined);
+      return await apiRequest(`/api/api-keys/${keyId}`, {
+        method: 'DELETE'
+      });
     },
     onSuccess: () => {
       toast({
@@ -283,34 +290,46 @@ export default function Settings() {
                               </SelectTrigger>
                               <SelectContent>
                                 <SelectItem value="dialog_sms">
-                                  <div className="flex items-center space-x-2">
-                                    <i className="fas fa-sms text-sms"></i>
-                                    <span>Dialog eSMS</span>
-                                  </div>
+                                  Dialog eSMS
                                 </SelectItem>
                                 <SelectItem value="meta_business">
-                                  <div className="flex items-center space-x-2">
-                                    <i className="fab fa-meta text-facebook"></i>
-                                    <span>Meta Business API</span>
-                                  </div>
+                                  Meta Business API
                                 </SelectItem>
                                 <SelectItem value="smtp">
-                                  <div className="flex items-center space-x-2">
-                                    <i className="fas fa-envelope text-primary"></i>
-                                    <span>SMTP Email</span>
-                                  </div>
+                                  SMTP Email
                                 </SelectItem>
                                 <SelectItem value="google_storage">
-                                  <div className="flex items-center space-x-2">
-                                    <i className="fab fa-google text-warning"></i>
-                                    <span>Google Cloud Storage</span>
-                                  </div>
+                                  Google Cloud Storage
                                 </SelectItem>
                               </SelectContent>
                             </Select>
                             {apiKeyForm.formState.errors.service && (
                               <p className="text-sm text-destructive mt-1">
                                 {apiKeyForm.formState.errors.service.message}
+                              </p>
+                            )}
+                          </div>
+
+                          <div>
+                            <Label htmlFor="channel">Channel</Label>
+                            <Select 
+                              value={apiKeyForm.watch("channel")} 
+                              onValueChange={(value) => apiKeyForm.setValue("channel", value as any)}
+                            >
+                              <SelectTrigger data-testid="select-channel">
+                                <SelectValue placeholder="Select a channel" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="email">Email</SelectItem>
+                                <SelectItem value="whatsapp">WhatsApp</SelectItem>
+                                <SelectItem value="sms">SMS</SelectItem>
+                                <SelectItem value="facebook">Facebook</SelectItem>
+                                <SelectItem value="instagram">Instagram</SelectItem>
+                              </SelectContent>
+                            </Select>
+                            {apiKeyForm.formState.errors.channel && (
+                              <p className="text-sm text-destructive mt-1">
+                                {apiKeyForm.formState.errors.channel.message}
                               </p>
                             )}
                           </div>
@@ -330,16 +349,16 @@ export default function Settings() {
                           </div>
                           
                           <div>
-                            <Label htmlFor="encryptedValue">API Key</Label>
+                            <Label htmlFor="keyValue">API Key</Label>
                             <Textarea
-                              {...apiKeyForm.register("encryptedValue")}
+                              {...apiKeyForm.register("keyValue")}
                               placeholder="Paste your API key here"
                               rows={3}
                               data-testid="textarea-api-key"
                             />
-                            {apiKeyForm.formState.errors.encryptedValue && (
+                            {apiKeyForm.formState.errors.keyValue && (
                               <p className="text-sm text-destructive mt-1">
-                                {apiKeyForm.formState.errors.encryptedValue.message}
+                                {apiKeyForm.formState.errors.keyValue.message}
                               </p>
                             )}
                           </div>
@@ -378,118 +397,59 @@ export default function Settings() {
                 <CardContent>
                   {apiKeysLoading ? (
                     <div className="space-y-4">
-                      {Array.from({ length: 3 }).map((_, i) => (
+                      {[1, 2, 3].map((i) => (
                         <div key={i} className="flex items-center justify-between p-4 border rounded-lg">
                           <div className="flex items-center space-x-3">
-                            <Skeleton className="w-8 h-8 rounded-full" />
+                            <Skeleton className="h-6 w-6 rounded" />
                             <div>
-                              <Skeleton className="h-4 w-24 mb-1" />
-                              <Skeleton className="h-3 w-16" />
+                              <Skeleton className="h-4 w-32" />
+                              <Skeleton className="h-3 w-24 mt-1" />
                             </div>
                           </div>
                           <Skeleton className="h-8 w-16" />
                         </div>
                       ))}
                     </div>
-                  ) : !apiKeys || apiKeys.length === 0 ? (
-                    <div className="text-center py-8">
-                      <i className="fas fa-key text-4xl text-muted-foreground mb-4"></i>
-                      <h3 className="text-lg font-semibold mb-2">No API keys configured</h3>
-                      <p className="text-muted-foreground mb-4">
-                        Add your service API keys to enable channel integrations
-                      </p>
-                      <Button onClick={() => setShowApiKeyModal(true)} data-testid="button-add-first-api-key">
-                        <i className="fas fa-plus mr-2"></i>
-                        Add Your First API Key
-                      </Button>
-                    </div>
-                  ) : (
+                  ) : apiKeys && apiKeys.length > 0 ? (
                     <div className="space-y-4">
-                      {apiKeys.map((apiKey: any) => {
-                        const serviceInfo = getServiceIcon(apiKey.service);
-                        
+                      {apiKeys.map((key: any) => {
+                        const serviceInfo = getServiceIcon(key.service);
                         return (
-                          <div 
-                            key={apiKey.id} 
-                            className="flex items-center justify-between p-4 border rounded-lg hover:bg-gray-50 transition-colors"
-                            data-testid={`api-key-${apiKey.id}`}
-                          >
+                          <div key={key.id} className="flex items-center justify-between p-4 border rounded-lg">
                             <div className="flex items-center space-x-3">
-                              <div className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center">
-                                <i className={`${serviceInfo.icon} ${serviceInfo.color} text-sm`}></i>
+                              <div className={`w-8 h-8 rounded-lg bg-gray-100 flex items-center justify-center`}>
+                                <i className={`${serviceInfo.icon} ${serviceInfo.color}`}></i>
                               </div>
                               <div>
-                                <h4 className="text-sm font-medium" data-testid={`api-key-${apiKey.id}-name`}>
-                                  {apiKey.keyName}
-                                </h4>
-                                <p className="text-xs text-muted-foreground">
-                                  {serviceInfo.name} • Added {new Date(apiKey.createdAt).toLocaleDateString()}
-                                </p>
+                                <h4 className="font-medium text-sm">{serviceInfo.name}</h4>
+                                <p className="text-xs text-muted-foreground">{key.keyName}</p>
                               </div>
                             </div>
-                            
-                            <div className="flex items-center space-x-3">
-                              <div className={`px-2 py-1 rounded-full text-xs ${
-                                apiKey.isActive 
-                                  ? "bg-success/10 text-success" 
-                                  : "bg-gray-100 text-gray-500"
-                              }`}>
-                                {apiKey.isActive ? "Active" : "Inactive"}
-                              </div>
+                            <div className="flex items-center space-x-2">
+                              <div className={`w-2 h-2 rounded-full ${key.isActive ? 'bg-success' : 'bg-gray-400'}`}></div>
+                              <span className="text-xs text-muted-foreground">
+                                {key.isActive ? 'Active' : 'Inactive'}
+                              </span>
                               <Button
                                 variant="ghost"
                                 size="sm"
-                                onClick={() => deleteApiKeyMutation.mutate(apiKey.id)}
-                                disabled={deleteApiKeyMutation.isPending}
-                                className="text-destructive hover:text-destructive"
-                                data-testid={`button-delete-api-key-${apiKey.id}`}
+                                onClick={() => deleteApiKeyMutation.mutate(key.id)}
+                                data-testid={`button-delete-${key.id}`}
                               >
-                                <i className="fas fa-trash"></i>
+                                <i className="fas fa-trash text-destructive"></i>
                               </Button>
                             </div>
                           </div>
                         );
                       })}
                     </div>
+                  ) : (
+                    <div className="text-center py-8 text-muted-foreground">
+                      <i className="fas fa-key text-4xl mb-4 opacity-50"></i>
+                      <p>No API keys configured</p>
+                      <p className="text-sm">Add your first API key to get started</p>
+                    </div>
                   )}
-                </CardContent>
-              </Card>
-
-              {/* API Documentation Links */}
-              <Card>
-                <CardHeader>
-                  <CardTitle>Integration Documentation</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="p-4 border rounded-lg">
-                      <div className="flex items-center space-x-3 mb-2">
-                        <i className="fas fa-sms text-sms"></i>
-                        <h4 className="font-medium">Dialog eSMS API</h4>
-                      </div>
-                      <p className="text-sm text-muted-foreground mb-3">
-                        Sri Lankan SMS gateway integration
-                      </p>
-                      <Button variant="outline" size="sm" data-testid="link-dialog-docs">
-                        <i className="fas fa-external-link-alt mr-2"></i>
-                        View Documentation
-                      </Button>
-                    </div>
-                    
-                    <div className="p-4 border rounded-lg">
-                      <div className="flex items-center space-x-3 mb-2">
-                        <i className="fab fa-meta text-facebook"></i>
-                        <h4 className="font-medium">Meta Business API</h4>
-                      </div>
-                      <p className="text-sm text-muted-foreground mb-3">
-                        WhatsApp, Facebook, Instagram messaging
-                      </p>
-                      <Button variant="outline" size="sm" data-testid="link-meta-docs">
-                        <i className="fas fa-external-link-alt mr-2"></i>
-                        View Documentation
-                      </Button>
-                    </div>
-                  </div>
                 </CardContent>
               </Card>
             </TabsContent>
@@ -568,124 +528,7 @@ export default function Settings() {
 
             {/* Channel Configuration */}
             <TabsContent value="channels" className="space-y-6">
-              <Card>
-                <CardHeader>
-                  <CardTitle>Channel Configuration</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    {/* WhatsApp Configuration */}
-                    <div className="p-4 border rounded-lg">
-                      <div className="flex items-center justify-between mb-4">
-                        <div className="flex items-center space-x-3">
-                          <i className="fab fa-whatsapp text-whatsapp text-xl"></i>
-                          <div>
-                            <h4 className="font-medium">WhatsApp Business</h4>
-                            <p className="text-sm text-muted-foreground">Official Business API</p>
-                          </div>
-                        </div>
-                        <div className="w-2 h-2 bg-success rounded-full"></div>
-                      </div>
-                      <Button variant="outline" className="w-full" data-testid="button-configure-whatsapp">
-                        Configure WhatsApp
-                      </Button>
-                    </div>
-
-                    {/* SMS Configuration */}
-                    <div className="p-4 border rounded-lg">
-                      <div className="flex items-center justify-between mb-4">
-                        <div className="flex items-center space-x-3">
-                          <i className="fas fa-sms text-sms text-xl"></i>
-                          <div>
-                            <h4 className="font-medium">SMS (Dialog eSMS)</h4>
-                            <p className="text-sm text-muted-foreground">Sri Lankan SMS Gateway</p>
-                          </div>
-                        </div>
-                        <div className="w-2 h-2 bg-success rounded-full"></div>
-                      </div>
-                      <Button variant="outline" className="w-full" data-testid="button-configure-sms">
-                        Configure SMS
-                      </Button>
-                    </div>
-
-                    {/* Email Configuration */}
-                    <div className="p-4 border rounded-lg">
-                      <div className="flex items-center justify-between mb-4">
-                        <div className="flex items-center space-x-3">
-                          <i className="fas fa-envelope text-primary text-xl"></i>
-                          <div>
-                            <h4 className="font-medium">Email SMTP</h4>
-                            <p className="text-sm text-muted-foreground">Email delivery service</p>
-                          </div>
-                        </div>
-                        <div className="w-2 h-2 bg-success rounded-full"></div>
-                      </div>
-                      <Button variant="outline" className="w-full" data-testid="button-configure-email">
-                        Configure Email
-                      </Button>
-                    </div>
-
-                    {/* Facebook Configuration */}
-                    <div className="p-4 border rounded-lg">
-                      <div className="flex items-center justify-between mb-4">
-                        <div className="flex items-center space-x-3">
-                          <i className="fab fa-facebook text-facebook text-xl"></i>
-                          <div>
-                            <h4 className="font-medium">Facebook Messenger</h4>
-                            <p className="text-sm text-muted-foreground">Meta Business API</p>
-                          </div>
-                        </div>
-                        <div className="w-2 h-2 bg-warning rounded-full"></div>
-                      </div>
-                      <Button variant="outline" className="w-full" data-testid="button-configure-facebook">
-                        Configure Facebook
-                      </Button>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-
-              {/* System Status */}
-              <Card>
-                <CardHeader>
-                  <CardTitle>Channel Status</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-4">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center space-x-3">
-                        <div className="w-2 h-2 bg-success rounded-full"></div>
-                        <span className="text-sm">WhatsApp Business API</span>
-                      </div>
-                      <span className="text-xs text-success">Operational</span>
-                    </div>
-                    
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center space-x-3">
-                        <div className="w-2 h-2 bg-success rounded-full"></div>
-                        <span className="text-sm">Dialog eSMS Gateway</span>
-                      </div>
-                      <span className="text-xs text-success">Operational</span>
-                    </div>
-                    
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center space-x-3">
-                        <div className="w-2 h-2 bg-warning rounded-full"></div>
-                        <span className="text-sm">Facebook Messenger API</span>
-                      </div>
-                      <span className="text-xs text-warning">Limited</span>
-                    </div>
-                    
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center space-x-3">
-                        <div className="w-2 h-2 bg-success rounded-full"></div>
-                        <span className="text-sm">Email SMTP Service</span>
-                      </div>
-                      <span className="text-xs text-success">Operational</span>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
+              <IntegrationSettings />
             </TabsContent>
           </Tabs>
         </main>
