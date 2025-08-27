@@ -12,6 +12,7 @@ import Campaigns from "@/pages/Campaigns";
 import Automation from "@/pages/Automation";
 import Analytics from "@/pages/Analytics";
 import Templates from "@/pages/Templates";
+import Stores from "@/pages/Stores";
 import Settings from "@/pages/Settings";
 import Landing from "@/pages/Landing";
 
@@ -31,6 +32,7 @@ function Router() {
           <Route path="/automation" component={Automation} />
           <Route path="/analytics" component={Analytics} />
           <Route path="/templates" component={Templates} />
+          <Route path="/stores" component={Stores} />
           <Route path="/settings" component={Settings} />
         </>
       )}

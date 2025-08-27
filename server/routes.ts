@@ -10,6 +10,12 @@ import {
   insertCampaignSchema,
   insertAutomationRuleSchema,
   insertApiKeySchema,
+  insertStoreSchema,
+  insertCatalogSchema,
+  insertProductSchema,
+  insertCustomerRegistrationSchema,
+  insertCouponSchema,
+  insertAtcClickSchema,
 } from "@shared/schema";
 import {
   ObjectStorageService,
@@ -359,6 +365,224 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error setting attachment:", error);
       res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Store routes
+  app.get('/api/stores', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const stores = await storage.getStores(userId);
+      res.json(stores);
+    } catch (error) {
+      console.error("Error fetching stores:", error);
+      res.status(500).json({ message: "Failed to fetch stores" });
+    }
+  });
+
+  app.post('/api/stores', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const storeData = insertStoreSchema.parse({ ...req.body, userId });
+      const store = await storage.createStore(storeData);
+      res.status(201).json(store);
+    } catch (error) {
+      console.error("Error creating store:", error);
+      res.status(400).json({ message: "Failed to create store" });
+    }
+  });
+
+  app.get('/api/stores/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const store = await storage.getStore(req.params.id, userId);
+      if (!store) {
+        return res.status(404).json({ message: "Store not found" });
+      }
+      res.json(store);
+    } catch (error) {
+      console.error("Error fetching store:", error);
+      res.status(500).json({ message: "Failed to fetch store" });
+    }
+  });
+
+  app.put('/api/stores/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const store = await storage.updateStore(req.params.id, req.body, userId);
+      if (!store) {
+        return res.status(404).json({ message: "Store not found" });
+      }
+      res.json(store);
+    } catch (error) {
+      console.error("Error updating store:", error);
+      res.status(400).json({ message: "Failed to update store" });
+    }
+  });
+
+  app.delete('/api/stores/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const deleted = await storage.deleteStore(req.params.id, userId);
+      if (!deleted) {
+        return res.status(404).json({ message: "Store not found" });
+      }
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting store:", error);
+      res.status(500).json({ message: "Failed to delete store" });
+    }
+  });
+
+  // Catalog routes
+  app.get('/api/catalogs', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const catalogs = await storage.getCatalogs(userId);
+      res.json(catalogs);
+    } catch (error) {
+      console.error("Error fetching catalogs:", error);
+      res.status(500).json({ message: "Failed to fetch catalogs" });
+    }
+  });
+
+  app.post('/api/catalogs', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const catalogData = insertCatalogSchema.parse({ ...req.body, userId });
+      const catalog = await storage.createCatalog(catalogData);
+      res.status(201).json(catalog);
+    } catch (error) {
+      console.error("Error creating catalog:", error);
+      res.status(400).json({ message: "Failed to create catalog" });
+    }
+  });
+
+  // Product routes
+  app.get('/api/catalogs/:catalogId/products', async (req: any, res) => {
+    try {
+      const products = await storage.getProducts(req.params.catalogId);
+      res.json(products);
+    } catch (error) {
+      console.error("Error fetching products:", error);
+      res.status(500).json({ message: "Failed to fetch products" });
+    }
+  });
+
+  app.post('/api/catalogs/:catalogId/products', isAuthenticated, async (req: any, res) => {
+    try {
+      const productData = insertProductSchema.parse({ ...req.body, catalogId: req.params.catalogId });
+      const product = await storage.createProduct(productData);
+      res.status(201).json(product);
+    } catch (error) {
+      console.error("Error creating product:", error);
+      res.status(400).json({ message: "Failed to create product" });
+    }
+  });
+
+  app.post('/api/catalogs/:catalogId/products/import', isAuthenticated, async (req: any, res) => {
+    try {
+      const { csvData } = req.body;
+      if (!Array.isArray(csvData)) {
+        return res.status(400).json({ message: "csvData must be an array" });
+      }
+      const products = await storage.importProductsFromCSV(req.params.catalogId, csvData);
+      res.status(201).json(products);
+    } catch (error) {
+      console.error("Error importing products:", error);
+      res.status(400).json({ message: "Failed to import products" });
+    }
+  });
+
+  // Customer registration routes
+  app.get('/api/customer-registrations', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const registrations = await storage.getCustomerRegistrations(userId);
+      res.json(registrations);
+    } catch (error) {
+      console.error("Error fetching customer registrations:", error);
+      res.status(500).json({ message: "Failed to fetch customer registrations" });
+    }
+  });
+
+  app.post('/api/customer-registrations', async (req: any, res) => {
+    try {
+      const registrationData = insertCustomerRegistrationSchema.parse(req.body);
+      const registration = await storage.createCustomerRegistration(registrationData);
+      res.status(201).json(registration);
+    } catch (error) {
+      console.error("Error creating customer registration:", error);
+      res.status(400).json({ message: "Failed to create customer registration" });
+    }
+  });
+
+  // ATC click tracking routes
+  app.post('/api/atc-clicks', async (req: any, res) => {
+    try {
+      const clickData = insertAtcClickSchema.parse(req.body);
+      const click = await storage.recordAtcClick(clickData);
+      res.status(201).json(click);
+    } catch (error) {
+      console.error("Error recording ATC click:", error);
+      res.status(400).json({ message: "Failed to record ATC click" });
+    }
+  });
+
+  app.get('/api/atc-stats', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const stats = await storage.getAtcClickStats(userId);
+      res.json(stats);
+    } catch (error) {
+      console.error("Error fetching ATC stats:", error);
+      res.status(500).json({ message: "Failed to fetch ATC stats" });
+    }
+  });
+
+  // Coupon routes
+  app.get('/api/coupons', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const coupons = await storage.getCoupons(userId);
+      res.json(coupons);
+    } catch (error) {
+      console.error("Error fetching coupons:", error);
+      res.status(500).json({ message: "Failed to fetch coupons" });
+    }
+  });
+
+  app.post('/api/coupons', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const couponData = insertCouponSchema.parse({ ...req.body, userId });
+      const coupon = await storage.createCoupon(couponData);
+      res.status(201).json(coupon);
+    } catch (error) {
+      console.error("Error creating coupon:", error);
+      res.status(400).json({ message: "Failed to create coupon" });
+    }
+  });
+
+  app.get('/api/coupons/validate/:code', async (req: any, res) => {
+    try {
+      const coupon = await storage.getCouponByCode(req.params.code);
+      if (!coupon) {
+        return res.status(404).json({ message: "Coupon not found" });
+      }
+      
+      // Check if coupon is valid
+      const isExpired = coupon.expiresAt && new Date(coupon.expiresAt) < new Date();
+      const isOverUsed = coupon.maxUses && (coupon.currentUses || 0) >= coupon.maxUses;
+      
+      if (!coupon.isActive || isExpired || isOverUsed) {
+        return res.status(400).json({ message: "Coupon is not valid" });
+      }
+      
+      res.json(coupon);
+    } catch (error) {
+      console.error("Error validating coupon:", error);
+      res.status(500).json({ message: "Failed to validate coupon" });
     }
   });
 

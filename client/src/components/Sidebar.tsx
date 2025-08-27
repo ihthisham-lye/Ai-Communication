@@ -10,6 +10,7 @@ const navigationItems = [
   { path: "/automation", icon: "fas fa-robot", label: "Automation" },
   { path: "/analytics", icon: "fas fa-chart-line", label: "Analytics" },
   { path: "/templates", icon: "fas fa-file-alt", label: "Templates" },
+  { path: "/stores", icon: "fas fa-store", label: "Stores" },
   { path: "/settings", icon: "fas fa-cog", label: "Settings" },
 ];
 
@@ -71,17 +72,17 @@ export default function Sidebar() {
       <div className="p-4 border-t border-border">
         <div className="flex items-center space-x-3">
           <img 
-            src={user?.profileImageUrl || "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?ixlib=rb-4.0.3&ixid=MnwxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&auto=format&fit=crop&w=64&h=64"} 
+            src={(user as any)?.profileImageUrl || "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?ixlib=rb-4.0.3&ixid=MnwxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&auto=format&fit=crop&w=64&h=64"} 
             alt="User profile" 
             className="w-10 h-10 rounded-full object-cover"
             data-testid="user-avatar"
           />
           <div className="flex-1 min-w-0">
             <p className="text-sm font-medium text-gray-900 truncate" data-testid="user-name">
-              {user?.firstName && user?.lastName ? `${user.firstName} ${user.lastName}` : 'User'}
+              {(user as any)?.firstName && (user as any)?.lastName ? `${(user as any).firstName} ${(user as any).lastName}` : 'User'}
             </p>
             <p className="text-xs text-muted-foreground truncate" data-testid="user-email">
-              {user?.email || 'user@example.com'}
+              {(user as any)?.email || 'user@example.com'}
             </p>
           </div>
           <Button

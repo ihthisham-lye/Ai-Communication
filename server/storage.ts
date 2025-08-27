@@ -7,6 +7,12 @@ import {
   campaigns,
   automationRules,
   apiKeys,
+  stores,
+  catalogs,
+  products,
+  customerRegistrations,
+  atcClicks,
+  coupons,
   type User,
   type UpsertUser,
   type Contact,
@@ -23,6 +29,18 @@ import {
   type InsertAutomationRule,
   type ApiKey,
   type InsertApiKey,
+  type Store,
+  type InsertStore,
+  type Catalog,
+  type InsertCatalog,
+  type Product,
+  type InsertProduct,
+  type CustomerRegistration,
+  type InsertCustomerRegistration,
+  type Coupon,
+  type InsertCoupon,
+  type AtcClick,
+  type InsertAtcClick,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, desc, asc, count, sql } from "drizzle-orm";
@@ -88,6 +106,47 @@ export interface IStorage {
   getContactByPhone(phone: string, userId: string): Promise<Contact | undefined>;
   getContactByFacebookId(facebookId: string, userId: string): Promise<Contact | undefined>;
   getContactByInstagramId(instagramId: string, userId: string): Promise<Contact | undefined>;
+  
+  // Store operations
+  getStores(userId: string): Promise<Store[]>;
+  getStore(id: string, userId: string): Promise<Store | undefined>;
+  createStore(store: InsertStore): Promise<Store>;
+  updateStore(id: string, store: Partial<InsertStore>, userId: string): Promise<Store | undefined>;
+  deleteStore(id: string, userId: string): Promise<boolean>;
+
+  // Catalog operations
+  getCatalogs(userId: string): Promise<Catalog[]>;
+  getCatalog(id: string, userId: string): Promise<Catalog | undefined>;
+  createCatalog(catalog: InsertCatalog): Promise<Catalog>;
+  updateCatalog(id: string, catalog: Partial<InsertCatalog>, userId: string): Promise<Catalog | undefined>;
+  deleteCatalog(id: string, userId: string): Promise<boolean>;
+
+  // Product operations
+  getProducts(catalogId: string): Promise<Product[]>;
+  getProduct(id: string): Promise<Product | undefined>;
+  createProduct(product: InsertProduct): Promise<Product>;
+  updateProduct(id: string, product: Partial<InsertProduct>): Promise<Product | undefined>;
+  deleteProduct(id: string): Promise<boolean>;
+  importProductsFromCSV(catalogId: string, csvData: any[]): Promise<Product[]>;
+
+  // Customer registration operations
+  getCustomerRegistrations(userId: string): Promise<CustomerRegistration[]>;
+  createCustomerRegistration(registration: InsertCustomerRegistration): Promise<CustomerRegistration>;
+  getCustomerRegistrationsByStore(storeId: string): Promise<CustomerRegistration[]>;
+
+  // ATC Click tracking
+  recordAtcClick(click: InsertAtcClick): Promise<AtcClick>;
+  getAtcClickStats(userId: string): Promise<{ productId: string; productName: string; storeId: string; storeName: string; clicks: number; }[]>;
+  getAtcClicksByStore(storeId: string): Promise<AtcClick[]>;
+  getAtcClicksByProduct(productId: string): Promise<AtcClick[]>;
+
+  // Coupon operations
+  getCoupons(userId: string): Promise<Coupon[]>;
+  getCoupon(id: string, userId: string): Promise<Coupon | undefined>;
+  createCoupon(coupon: InsertCoupon): Promise<Coupon>;
+  updateCoupon(id: string, coupon: Partial<InsertCoupon>, userId: string): Promise<Coupon | undefined>;
+  deleteCoupon(id: string, userId: string): Promise<boolean>;
+  getCouponByCode(code: string): Promise<Coupon | undefined>;
   
   // Dashboard statistics
   getDashboardStats(userId: string): Promise<{
@@ -532,6 +591,207 @@ export class DatabaseStorage implements IStorage {
     });
 
     return Object.values(groupedData);
+  }
+
+  // Store operations
+  async getStores(userId: string): Promise<Store[]> {
+    return await db.select().from(stores).where(eq(stores.userId, userId)).orderBy(asc(stores.name));
+  }
+
+  async getStore(id: string, userId: string): Promise<Store | undefined> {
+    const [store] = await db.select().from(stores).where(and(eq(stores.id, id), eq(stores.userId, userId)));
+    return store;
+  }
+
+  async createStore(store: InsertStore): Promise<Store> {
+    const [newStore] = await db.insert(stores).values(store).returning();
+    return newStore;
+  }
+
+  async updateStore(id: string, store: Partial<InsertStore>, userId: string): Promise<Store | undefined> {
+    const [updatedStore] = await db
+      .update(stores)
+      .set({ ...store, updatedAt: new Date() })
+      .where(and(eq(stores.id, id), eq(stores.userId, userId)))
+      .returning();
+    return updatedStore;
+  }
+
+  async deleteStore(id: string, userId: string): Promise<boolean> {
+    const result = await db.delete(stores).where(and(eq(stores.id, id), eq(stores.userId, userId)));
+    return result.rowCount > 0;
+  }
+
+  // Catalog operations
+  async getCatalogs(userId: string): Promise<Catalog[]> {
+    return await db.select().from(catalogs).where(eq(catalogs.userId, userId)).orderBy(desc(catalogs.createdAt));
+  }
+
+  async getCatalog(id: string, userId: string): Promise<Catalog | undefined> {
+    const [catalog] = await db.select().from(catalogs).where(and(eq(catalogs.id, id), eq(catalogs.userId, userId)));
+    return catalog;
+  }
+
+  async createCatalog(catalog: InsertCatalog): Promise<Catalog> {
+    const [newCatalog] = await db.insert(catalogs).values(catalog).returning();
+    return newCatalog;
+  }
+
+  async updateCatalog(id: string, catalog: Partial<InsertCatalog>, userId: string): Promise<Catalog | undefined> {
+    const [updatedCatalog] = await db
+      .update(catalogs)
+      .set({ ...catalog, updatedAt: new Date() })
+      .where(and(eq(catalogs.id, id), eq(catalogs.userId, userId)))
+      .returning();
+    return updatedCatalog;
+  }
+
+  async deleteCatalog(id: string, userId: string): Promise<boolean> {
+    const result = await db.delete(catalogs).where(and(eq(catalogs.id, id), eq(catalogs.userId, userId)));
+    return result.rowCount > 0;
+  }
+
+  // Product operations
+  async getProducts(catalogId: string): Promise<Product[]> {
+    return await db.select().from(products).where(eq(products.catalogId, catalogId)).orderBy(asc(products.name));
+  }
+
+  async getProduct(id: string): Promise<Product | undefined> {
+    const [product] = await db.select().from(products).where(eq(products.id, id));
+    return product;
+  }
+
+  async createProduct(product: InsertProduct): Promise<Product> {
+    const [newProduct] = await db.insert(products).values(product).returning();
+    return newProduct;
+  }
+
+  async updateProduct(id: string, product: Partial<InsertProduct>): Promise<Product | undefined> {
+    const [updatedProduct] = await db
+      .update(products)
+      .set({ ...product, updatedAt: new Date() })
+      .where(eq(products.id, id))
+      .returning();
+    return updatedProduct;
+  }
+
+  async deleteProduct(id: string): Promise<boolean> {
+    const result = await db.delete(products).where(eq(products.id, id));
+    return result.rowCount > 0;
+  }
+
+  async importProductsFromCSV(catalogId: string, csvData: any[]): Promise<Product[]> {
+    const productsToInsert = csvData.map(row => ({
+      catalogId,
+      name: row.name || row.title || row.product_name,
+      description: row.description || row.desc || "",
+      sku: row.sku || row.id || `SKU-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+      price: parseFloat(row.price || row.cost || "0"),
+      imageUrl: row.image_url || row.image || row.photo || "",
+      googleProductLink: row.google_link || row.link || "",
+      isActive: row.active !== "false" && row.active !== false,
+    }));
+
+    const newProducts = await db.insert(products).values(productsToInsert).returning();
+    return newProducts;
+  }
+
+  // Customer registration operations
+  async getCustomerRegistrations(userId: string): Promise<CustomerRegistration[]> {
+    return await db
+      .select()
+      .from(customerRegistrations)
+      .leftJoin(stores, eq(customerRegistrations.storeId, stores.id))
+      .where(eq(stores.userId, userId))
+      .orderBy(desc(customerRegistrations.registeredAt));
+  }
+
+  async createCustomerRegistration(registration: InsertCustomerRegistration): Promise<CustomerRegistration> {
+    const [newRegistration] = await db.insert(customerRegistrations).values(registration).returning();
+    return newRegistration;
+  }
+
+  async getCustomerRegistrationsByStore(storeId: string): Promise<CustomerRegistration[]> {
+    return await db
+      .select()
+      .from(customerRegistrations)
+      .where(eq(customerRegistrations.storeId, storeId))
+      .orderBy(desc(customerRegistrations.registeredAt));
+  }
+
+  // ATC Click tracking
+  async recordAtcClick(click: InsertAtcClick): Promise<AtcClick> {
+    const [newClick] = await db.insert(atcClicks).values(click).returning();
+    return newClick;
+  }
+
+  async getAtcClickStats(userId: string): Promise<{ productId: string; productName: string; storeId: string; storeName: string; clicks: number; }[]> {
+    const stats = await db
+      .select({
+        productId: atcClicks.productId,
+        productName: products.name,
+        storeId: atcClicks.storeId,
+        storeName: stores.name,
+        clicks: count(atcClicks.id).as('clicks'),
+      })
+      .from(atcClicks)
+      .leftJoin(products, eq(atcClicks.productId, products.id))
+      .leftJoin(stores, eq(atcClicks.storeId, stores.id))
+      .where(eq(stores.userId, userId))
+      .groupBy(atcClicks.productId, products.name, atcClicks.storeId, stores.name)
+      .orderBy(desc(count(atcClicks.id)));
+    
+    return stats;
+  }
+
+  async getAtcClicksByStore(storeId: string): Promise<AtcClick[]> {
+    return await db
+      .select()
+      .from(atcClicks)
+      .where(eq(atcClicks.storeId, storeId))
+      .orderBy(desc(atcClicks.clickedAt));
+  }
+
+  async getAtcClicksByProduct(productId: string): Promise<AtcClick[]> {
+    return await db
+      .select()
+      .from(atcClicks)
+      .where(eq(atcClicks.productId, productId))
+      .orderBy(desc(atcClicks.clickedAt));
+  }
+
+  // Coupon operations
+  async getCoupons(userId: string): Promise<Coupon[]> {
+    return await db.select().from(coupons).where(eq(coupons.userId, userId)).orderBy(desc(coupons.createdAt));
+  }
+
+  async getCoupon(id: string, userId: string): Promise<Coupon | undefined> {
+    const [coupon] = await db.select().from(coupons).where(and(eq(coupons.id, id), eq(coupons.userId, userId)));
+    return coupon;
+  }
+
+  async createCoupon(coupon: InsertCoupon): Promise<Coupon> {
+    const [newCoupon] = await db.insert(coupons).values(coupon).returning();
+    return newCoupon;
+  }
+
+  async updateCoupon(id: string, coupon: Partial<InsertCoupon>, userId: string): Promise<Coupon | undefined> {
+    const [updatedCoupon] = await db
+      .update(coupons)
+      .set({ ...coupon, updatedAt: new Date() })
+      .where(and(eq(coupons.id, id), eq(coupons.userId, userId)))
+      .returning();
+    return updatedCoupon;
+  }
+
+  async deleteCoupon(id: string, userId: string): Promise<boolean> {
+    const result = await db.delete(coupons).where(and(eq(coupons.id, id), eq(coupons.userId, userId)));
+    return result.rowCount > 0;
+  }
+
+  async getCouponByCode(code: string): Promise<Coupon | undefined> {
+    const [coupon] = await db.select().from(coupons).where(eq(coupons.code, code));
+    return coupon;
   }
 }
 
